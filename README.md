@@ -34,7 +34,15 @@ For plain conversions there is a small window:
 hplcdad-gui
 ```
 
-(or `python -m hplcdad.gui`). Choose a file or a folder, the output format (HDF5 or Chromeleon text export) and an output folder, then press **Convert**. The input format is detected from the file extensions, and can be chosen by hand. A progress bar follows the reading and the writing of each run. If output files already exist, the window asks before replacing them. Cancel stops after the current file; files already written are kept.
+(or `python -m hplcdad.gui`). Choose a file or a folder, the output format (HDF5 or Chromeleon text export) and an output folder, then press **Convert**. By default the files are written straight into the output folder (suggested: the folder the input is in). Tick **Same folder as the input** to always write next to the input, whatever is typed in the output folder box; tick **Put the files in a new subfolder** to write them to a subfolder named after the input instead, such as `Spike (h5)`. The input format is detected from the file extensions, and can be chosen by hand. A progress bar follows the reading and the writing of each run. If output files already exist, the window asks before replacing them. Cancel stops after the current file; files already written are kept.
+
+The window works with plain Python. For a more modern look that follows the system's light or dark mode, install the optional `gui` extra, which adds the Sun Valley theme ([sv-ttk](https://github.com/rdbende/Sun-Valley-ttk-theme)) and [darkdetect](https://github.com/albertosottile/darkdetect):
+
+```bash
+pip install -e ".[gui]"
+```
+
+Without it the window uses the platform's default look.
 
 `hplcdad-gui` is installed into the environment's `Scripts` folder by `pip install`; on Windows you can pin `hplcdad-gui.exe` from there to the Start menu or taskbar.
 

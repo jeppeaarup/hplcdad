@@ -102,3 +102,13 @@ def test_inject_time_has_utc_offset(tmp_path, when, timezone, expected):
 def test_unknown_timezone(tmp_path):
     with pytest.raises(ValueError, match="time zone"):
         make_run().to_chromeleon(tmp_path / "run.txt", timezone="Mars/Olympus")
+
+
+def test_raw_data_information_uses_chromeleon_field_names(tmp_path):
+    """Viewers reject exports whose header fields are renamed, so these names are fixed."""
+    path = make_run().to_chromeleon(tmp_path / "run.txt")
+    header = path.read_text(encoding="utf-8-sig").split("Raw Data:")[0]
+    for field in ("Time Min. (min)", "Time Max. (min)", "Scan Min. (nm)", "Scan Max. (nm)",
+                  "Signal Min. (mAU)", "Signal Max. (mAU)", "Spectra"):
+        assert f"\n{field}\t" in header, field
+    assert "Intensity" not in header
