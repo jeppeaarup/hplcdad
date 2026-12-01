@@ -32,9 +32,9 @@ class DADSequence:
     seq[mask]               -> DADSequence (boolean mask, e.g. from meta_table())
 
     Methods that change the selection or the data (filter, sort_by, crop,
-    align, +) return a new DADSequence and leave this one untouched.
+    resample, +) return a new DADSequence and leave this one untouched.
 
-    When every run has the same axes (e.g. after ``align``), ``seq.time``
+    When every run has the same axes (e.g. after ``resample``), ``seq.time``
     and ``seq.wavelength`` give them.
     """
 
@@ -607,13 +607,13 @@ class DADSequence:
         Useful for PARAFAC/PARAFAC2 or for unfolding to a 2-D matrix.
         All runs must share the same wavelength axis. Crop first
         (``seq.crop(...)``) to keep the array to a manageable size.
-        ``seq.stack(time_grid=g)`` is the same as ``seq.align(time_grid=g).stack()``.
+        ``seq.stack(time_grid=g)`` is the same as ``seq.resample(time_grid=g).stack()``.
 
         Parameters
         ----------
         time_grid : None, "overlap", or array, default None
             None requires all runs to share the same time axis.
-            "overlap" or an array interpolates first; see ``align``.
+            "overlap" or an array interpolates first; see ``resample``.
         time_atol, wavelength_atol : float
             Tolerances (min, nm) when checking that axes are the same.
 
@@ -628,18 +628,18 @@ class DADSequence:
         >>> time, wavelength, X = seq.crop(time_min=5, time_max=40, wavelength_min=220, wavelength_max=400).stack()
         >>> X_unfolded = X.reshape(len(X), -1)   # runs x (time*wavelength)
         """
-        aligned = self.align(time_grid=time_grid, time_atol=time_atol, wavelength_atol=wavelength_atol)
-        X = np.stack([run.intensity for run in aligned._runs])
-        return aligned._runs[0].time.copy(), aligned._runs[0].wavelength.copy(), X
+        resampled = self.resample(time_grid=time_grid, time_atol=time_atol, wavelength_atol=wavelength_atol)
+        X = np.stack([run.intensity for run in resampled._runs])
+        return resampled._runs[0].time.copy(), resampled._runs[0].wavelength.copy(), X
 
-    def align(
+    def resample(
         self,
         *,
         time_grid,
         time_atol: float = 1e-6,
         wavelength_atol: float = 1e-6,
     ) -> "DADSequence":
-        """Return a new DADSequence with every run on one common time axis.
+        """Return a new DADSequence with every run resampled onto one common time axis.
 
         Each run is linearly interpolated along time, wavelength by
         wavelength; values are never extrapolated. Metadata and order are
@@ -658,10 +658,10 @@ class DADSequence:
 
         Examples
         --------
-        >>> aligned = seq.align(time_grid="overlap")
-        >>> aligned = seq.align(time_grid=np.arange(5, 40, 0.01))
-        >>> aligned.time, aligned.wavelength
-        >>> aligned.chromatogram(254).to_numpy()   # no time_grid needed now
+        >>> resampled = seq.resample(time_grid="overlap")
+        >>> resampled = seq.resample(time_grid=np.arange(5, 40, 0.01))
+        >>> resampled.time, resampled.wavelength
+        >>> resampled.chromatogram(254).to_numpy()   # no time_grid needed now
         """
         self._require_runs()
         self._common_wavelength(wavelength_atol)
@@ -690,7 +690,7 @@ class DADSequence:
         """The time axis (min) shared by every run.
 
         Raises a ValueError if the runs have different time axes; use
-        ``align`` to put them on one.
+        ``resample`` to put them on one.
         """
         self._require_runs()
         ref = self._runs[0].time
@@ -700,7 +700,7 @@ class DADSequence:
                     f"Run {i} ({run.meta.sample_name!r}) has a different time axis "
                     f"({run.time[0]:g}-{run.time[-1]:g} min, {len(run.time)} points) "
                     f"than run 0 ({ref[0]:g}-{ref[-1]:g} min, {len(ref)} points). "
-                    f"Use seq.align(time_grid='overlap') to put the runs on one time axis."
+                    f"Use seq.resample(time_grid='overlap') to put the runs on one time axis."
                 )
         return ref.copy()
 
