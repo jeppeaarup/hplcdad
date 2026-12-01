@@ -442,20 +442,20 @@ def interp_onto(grid: np.ndarray, axis: np.ndarray, intensity: np.ndarray, unit:
     )
 
 
-def align_traces(
+def resolve_grid(
     axes: list[np.ndarray],
-    intensities: list[np.ndarray],
     grid,
     atol: float,
     *,
     name: str,
     unit: str,
     labels: list[str],
-) -> tuple[np.ndarray, np.ndarray]:
-    """Put intensities with (possibly) different axes onto one axis and stack them.
+) -> np.ndarray:
+    """Return the common axis that traces or runs with these axes go onto.
 
-    grid: None (axes must already match), "overlap", or an array.
-    Returns (axis, stacked_signals).
+    grid: None (axes must already match; returns a copy of the first),
+    "overlap" (the first axis's points inside the range every axis covers),
+    or an array (checked to be 1-D and strictly increasing).
     """
     if len(axes) == 0:
         raise ValueError("Nothing to combine: the set is empty.")
@@ -471,7 +471,7 @@ def align_traces(
                     f"{len(ref)} points). Pass {name}_grid='overlap' or an array to "
                     f"interpolate onto a common grid."
                 )
-        return np.asarray(ref).copy(), np.stack(intensities)
+        return np.asarray(ref).copy()
 
     if isinstance(grid, str):
         if grid != "overlap":
@@ -489,7 +489,27 @@ def align_traces(
         new_axis = np.asarray(grid, dtype=float)
         if new_axis.ndim != 1 or len(new_axis) < 2 or np.any(np.diff(new_axis) <= 0):
             raise ValueError(f"{name}_grid must be a 1-D, strictly increasing array.")
+    return new_axis
 
+
+def align_traces(
+    axes: list[np.ndarray],
+    intensities: list[np.ndarray],
+    grid,
+    atol: float,
+    *,
+    name: str,
+    unit: str,
+    labels: list[str],
+) -> tuple[np.ndarray, np.ndarray]:
+    """Put intensities with (possibly) different axes onto one axis and stack them.
+
+    grid: None (axes must already match), "overlap", or an array; see resolve_grid.
+    Returns (axis, stacked_signals).
+    """
+    new_axis = resolve_grid(axes, grid, atol, name=name, unit=unit, labels=labels)
+    if grid is None:
+        return new_axis, np.stack(intensities)
     return new_axis, np.stack(
         [interp_onto(new_axis, ax, s, unit) for ax, s in zip(axes, intensities)]
     )

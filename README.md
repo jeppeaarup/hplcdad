@@ -97,6 +97,20 @@ Every `DADRun` is guaranteed to have these units and this layout, however it was
 
 `DADSequence` is an ordered, read-only collection of runs. It can be indexed by position or sample name, filtered and sorted on metadata, and stacked into one array for multivariate analysis.
 
+### Common time grid
+
+Runs in a sequence can have slightly different time axes, for example a different run length or sampling rate. `align` puts every run on one time axis and returns a new `DADSequence`, so the runs keep their metadata and all the usual methods:
+
+```python
+aligned = seq.align(time_grid="overlap")             # first run's time points inside the range every run covers
+aligned = seq.align(time_grid=np.arange(5, 40, 0.01))  # or your own times, in min
+
+aligned.time, aligned.wavelength          # the shared axes
+time, wavelength, X = aligned.stack()     # runs x time x wavelength
+```
+
+Each run is interpolated linearly along time and never extrapolated, so a grid must lie inside every run. Runs already on the grid are kept as they are. Wavelength axes are not interpolated; they must already match (crop to a shared range if needed). `seq.stack(time_grid=...)` gives the same array as `seq.align(time_grid=...).stack()`. `seq.time` and `seq.wavelength` raise a `ValueError` if the runs' axes differ.
+
 ### Metadata
 
 `run.meta` is a frozen (read-only) dataclass:
