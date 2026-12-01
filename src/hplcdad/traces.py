@@ -486,9 +486,15 @@ def resolve_grid(
                 f"earliest end {end:g} {unit})."
             )
     else:
-        new_axis = np.asarray(grid, dtype=float)
-        if new_axis.ndim != 1 or len(new_axis) < 2 or np.any(np.diff(new_axis) <= 0):
-            raise ValueError(f"{name}_grid must be a 1-D, strictly increasing array.")
+        new_axis = check_grid(grid, name=name)
+    return new_axis
+
+
+def check_grid(grid, *, name: str) -> np.ndarray:
+    """Return grid as a float array, checked to be 1-D, strictly increasing, >= 2 points."""
+    new_axis = np.asarray(grid, dtype=float)
+    if new_axis.ndim != 1 or len(new_axis) < 2 or np.any(np.diff(new_axis) <= 0):
+        raise ValueError(f"{name}_grid must be a 1-D, strictly increasing array.")
     return new_axis
 
 

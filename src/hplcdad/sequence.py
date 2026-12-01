@@ -13,7 +13,7 @@ from .meta import DADMeta
 from .readers import read_cmbx
 from .readers.chromeleon_cmbx import count_cmbx_fields
 from .run import DADRun
-from .traces import ChromatogramSet, SpectrumSet, interp_onto, resolve_grid, same_axis
+from .traces import ChromatogramSet, SpectrumSet, resolve_grid, same_axis
 
 META_FIELDS = tuple(f.name for f in fields(DADMeta))
 
@@ -673,17 +673,7 @@ class DADSequence:
             unit="min",
             labels=self._labels(),
         )
-        return DADSequence(
-            run
-            if same_axis(run.time, grid, time_atol)
-            else DADRun(
-                grid.copy(),
-                run.wavelength.copy(),
-                interp_onto(grid, run.time, run.intensity, "min"),
-                run.meta,
-            )
-            for run in self._runs
-        )
+        return DADSequence(run.resample(grid, time_atol=time_atol) for run in self._runs)
 
     @property
     def time(self) -> np.ndarray:

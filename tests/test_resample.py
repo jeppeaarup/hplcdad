@@ -141,3 +141,48 @@ def test_resampled_sequence_needs_no_grid_downstream(mixed):
     time, X = resampled.chromatogram(254).to_numpy()
     np.testing.assert_array_equal(time, resampled.time)
     assert X.shape == (3, len(time))
+
+
+# ------------------------------------------------------------- DADRun.resample
+
+def test_run_resample_linear_signal_is_exact():
+    run = make_run("A", np.linspace(0.0, 30.0, 751), linear=True)
+    grid = np.linspace(2.0, 25.0, 333)
+    resampled = run.resample(grid)
+    assert isinstance(resampled, DADRun)
+    np.testing.assert_array_equal(resampled.time, grid)
+    np.testing.assert_array_equal(resampled.wavelength, run.wavelength)
+    assert resampled.meta == run.meta
+    np.testing.assert_allclose(resampled.intensity, 3.0 * grid[:, None] + 0.1 * WAVELENGTH[None, :], atol=1e-9)
+
+
+def test_run_resample_keyword_and_already_on_grid():
+    time = np.linspace(0.0, 30.0, 751)
+    run = make_run("A", time)
+    assert run.resample(time_grid=time.copy()) is run
+
+
+def test_run_resample_refuses_extrapolation():
+    run = make_run("A", np.linspace(1.0, 30.0, 751))
+    with pytest.raises(ValueError, match="extrapolation is not allowed"):
+        run.resample(np.linspace(0.0, 20.0, 100))
+
+
+@pytest.mark.parametrize("grid", [np.array([1.0, 3.0, 2.0]), np.ones((3, 2)), np.array([5.0])])
+def test_run_resample_rejects_bad_grid(grid):
+    run = make_run("A", np.linspace(0.0, 30.0, 751))
+    with pytest.raises(ValueError, match="strictly increasing"):
+        run.resample(grid)
+
+
+@pytest.mark.parametrize("grid", ["overlap", None])
+def test_run_resample_needs_an_array(grid):
+    run = make_run("A", np.linspace(0.0, 30.0, 751))
+    with pytest.raises(ValueError, match="array of times"):
+        run.resample(grid)
+
+
+def test_sequence_resample_matches_run_resample(mixed):
+    grid = np.linspace(2.0, 25.0, 300)
+    for from_seq, run in zip(mixed.resample(time_grid=grid), mixed):
+        np.testing.assert_array_equal(from_seq.intensity, run.resample(grid).intensity)

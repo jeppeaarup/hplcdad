@@ -93,7 +93,7 @@ seq = DADSequence.from_hdf5("converted/")
 | `intensity` | Intensity matrix, shape `(len(time), len(wavelength))` (time × wavelength), in mAU |
 | `meta` | A `DADMeta` object (see below) |
 
-Every `DADRun` is guaranteed to have these units and this layout, however it was created. The constructor raises a `ValueError` if the intensity shape does not match the axes.
+Every `DADRun` is guaranteed to have these units and this layout, however it was created. The constructor raises a `ValueError` if the intensity shape does not match the axes. A run can be cut to a range with `crop` and interpolated onto other time points with `resample` (see [Common time grid](#common-time-grid)).
 
 `DADSequence` is an ordered, read-only collection of runs. It can be indexed by position or sample name, filtered and sorted on metadata, and stacked into one array for multivariate analysis.
 
@@ -110,6 +110,13 @@ time, wavelength, X = resampled.stack()    # runs x time x wavelength
 ```
 
 This resamples the data; it does not shift peaks to correct retention-time drift. Each run is interpolated linearly along time and never extrapolated, so a grid must lie inside every run. Runs already on the grid are kept as they are. Wavelength axes are not interpolated; they must already match (crop to a shared range if needed). `seq.stack(time_grid=...)` gives the same array as `seq.resample(time_grid=...).stack()`. `seq.time` and `seq.wavelength` raise a `ValueError` if the runs' axes differ.
+
+A single run can be put on a given grid with `DADRun.resample`, for example to match a run measured later to a sequence's common time axis:
+
+```python
+grid = seq.resample(time_grid="overlap").time
+new_run = DADRun.from_hdf5("later.h5").resample(grid)
+```
 
 ### Metadata
 

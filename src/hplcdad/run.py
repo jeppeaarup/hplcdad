@@ -5,7 +5,15 @@ from .raw import RawRun
 from .readers import read_chromeleon
 from .hdf5 import read_hdf5, write_hdf5
 from .writers import write_chromeleon
-from .traces import Chromatogram, Spectrum, extract_spectrum, extract_chromatogram
+from .traces import (
+    Chromatogram,
+    Spectrum,
+    check_grid,
+    extract_chromatogram,
+    extract_spectrum,
+    interp_onto,
+    same_axis,
+)
 
 class DADRun:
     """One DAD run: intensity is time x wavelength (time in min, wavelength in nm, mAU)."""
@@ -325,5 +333,46 @@ class DADRun:
             self.time[t_start:t_stop].copy(),
             self.wavelength[w_start:w_stop].copy(),
             self.intensity[t_start:t_stop, w_start:w_stop].copy(),
+            self.meta,
+        )
+
+    def resample(self, time_grid, *, time_atol: float = 1e-6) -> "DADRun":
+        """Return a new DADRun interpolated onto the given time points.
+
+        Each wavelength is interpolated linearly along time; values are
+        never extrapolated, so the grid must lie inside the run. If the run
+        is already on the grid (within ``time_atol``), it is returned as is.
+        Useful for matching a run to a sequence's common time axis.
+
+        Parameters
+        ----------
+        time_grid : array
+            Times in min; 1-D and strictly increasing.
+        time_atol : float, default 1e-6
+            Tolerance in minutes when checking if the run is already on the grid.
+
+        Raises
+        ------
+        ValueError
+            If the grid is not a strictly increasing 1-D array, or reaches
+            outside the run.
+
+        Examples
+        --------
+        >>> grid = seq.resample(time_grid="overlap").time
+        >>> new_run = DADRun.from_hdf5("later.h5").resample(grid)
+        """
+        if time_grid is None or isinstance(time_grid, str):
+            raise ValueError(
+                f"A single run needs time_grid as an array of times (min), e.g. seq.time; "
+                f"got {time_grid!r}. 'overlap' is only meaningful for a DADSequence."
+            )
+        grid = check_grid(time_grid, name="time")
+        if same_axis(self.time, grid, time_atol):
+            return self
+        return DADRun(
+            grid.copy(),
+            self.wavelength.copy(),
+            interp_onto(grid, self.time, self.intensity, "min"),
             self.meta,
         )
