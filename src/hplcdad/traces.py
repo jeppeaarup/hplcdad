@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from .meta import DADMeta
+from .plotting import line_figure, set_names
 from .preprocessing import asls_baseline, savgol_smooth
 
 
@@ -38,6 +39,25 @@ class Spectrum:
             self.intensity.copy(),
             index=pd.Index(self.wavelength.copy(), name="wavelength_nm"),
             name=self.meta.sample_name,
+        )
+
+    def plot(self, *, fig=None, name: str | None = None):
+        """Return an interactive plotly Figure of intensity vs wavelength.
+
+        Parameters
+        ----------
+        fig : plotly Figure, optional
+            Add the line to this figure instead of making a new one.
+        name : str, optional
+            Legend name; defaults to the sample name.
+
+        Examples
+        --------
+        >>> spectrum.plot()
+        """
+        return line_figure(
+            [self.wavelength], [self.intensity], [name or self.meta.sample_name],
+            axis="wavelength", title=f"{self.meta.sample_name} at {self.time:.2f} min", fig=fig,
         )
 
     def savgol(self, window_length: int, *, polyorder: int = 2, deriv: int = 0) -> "Spectrum":
@@ -93,6 +113,27 @@ class Chromatogram:
             self.intensity.copy(),
             index=pd.Index(self.time.copy(), name="time_min"),
             name=self.meta.sample_name,
+        )
+
+    def plot(self, *, fig=None, name: str | None = None):
+        """Return an interactive plotly Figure of intensity vs time.
+
+        Parameters
+        ----------
+        fig : plotly Figure, optional
+            Add the line to this figure instead of making a new one, e.g. to
+            draw the baseline over the data.
+        name : str, optional
+            Legend name; defaults to the sample name.
+
+        Examples
+        --------
+        >>> fig = chromatogram.plot()
+        >>> chromatogram.estimate_baseline(lam=1e7).plot(fig=fig, name="baseline")
+        """
+        return line_figure(
+            [self.time], [self.intensity], [name or self.meta.sample_name],
+            axis="time", title=f"{self.meta.sample_name} at {self.wavelength:g} nm", fig=fig,
         )
 
     def estimate_baseline(
@@ -221,6 +262,29 @@ class _TraceSet:
             self._run_index,
         )
 
+    def plot(self, *, fig=None):
+        """Return an interactive plotly Figure with one line per run.
+
+        Lines are named by sample name; when names repeat, the run number is
+        added (``[3] QC``). The traces need not share an axis.
+
+        Parameters
+        ----------
+        fig : plotly Figure, optional
+            Add the lines to this figure instead of making a new one.
+        """
+        return line_figure(
+            [getattr(t, self._axis) for t in self._traces],
+            [t.intensity for t in self._traces],
+            set_names(self.names, self._run_index),
+            axis=self._axis,
+            title=self._plot_title(),
+            fig=fig,
+        )
+
+    def _plot_title(self) -> str:
+        raise NotImplementedError
+
     def _index(self) -> pd.MultiIndex:
         return pd.MultiIndex.from_arrays(
             [list(self._run_index), self.names], names=["run", "sample_name"]
@@ -264,6 +328,10 @@ class ChromatogramSet(_TraceSet):
                 f"The chromatograms were taken at different wavelengths {used} nm, "
                 f"because the runs have different wavelength axes."
             )
+
+    def _plot_title(self) -> str:
+        used = sorted({t.wavelength for t in self._traces})
+        return "Chromatograms at " + ", ".join(f"{w:g}" for w in used) + " nm"
 
     def estimate_baseline(self, *, lam: float = 1e6, p: float = 0.01, n_iter: int = 10) -> "ChromatogramSet":
         """Return the baseline of every chromatogram; see ``Chromatogram.correct_baseline``."""
@@ -323,6 +391,15 @@ class SpectrumSet(_TraceSet):
     _axis = "wavelength"
     _axis_label = "wavelength_nm"
     _unit = "nm"
+
+    def _plot_title(self) -> str:
+        # Each run's spectrum is taken at its own nearest time point, so name
+        # the time asked for when there is one.
+        requested = {t.requested_time for t in self._traces}
+        if len(requested) == 1 and None not in requested:
+            return f"Spectra at {requested.pop():.2f} min"
+        used = sorted({round(t.time, 2) for t in self._traces})
+        return "Spectra at " + ", ".join(f"{t:.2f}" for t in used) + " min"
 
     def savgol(self, window_length: int, *, polyorder: int = 2, deriv: int = 0) -> "SpectrumSet":
         """Smooth every spectrum; see ``Spectrum.savgol`` (window in points)."""

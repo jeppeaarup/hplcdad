@@ -16,7 +16,7 @@ More formats can be added; see [Adding a new format](#adding-a-new-format).
 
 ## Installation
 
-Requires Python 3.11 or newer, NumPy and pandas. Reading and writing HDF5 files also needs h5py.
+Requires Python 3.11 or newer, NumPy, pandas, SciPy, pybaselines and plotly (installed automatically). Reading and writing HDF5 files also needs h5py.
 
 ```bash
 git clone https://github.com/<your-username>/hplcdad.git
@@ -66,6 +66,14 @@ chromatogram = run.chromatogram(254)
 spectrum = run.spectrum(2.0)
 ```
 
+Plot them interactively (plotly):
+
+```python
+run.plot_chromatogram(254)        # same as run.get_chromatogram(254).plot()
+run.plot_spectrum(2.0)
+seq.plot_chromatogram(254)        # every run overlaid, one line per run
+```
+
 Read a whole sequence straight from a Chromeleon backup, and save it as HDF5:
 
 ```python
@@ -107,6 +115,26 @@ Every `DADRun` is guaranteed to have these units and this layout, however it was
 | `injection_id` | Chromeleon's own injection id (e.g. `"556.smp"`), unique even when sample names repeat |
 
 Fields the file does not provide are `None`.
+
+## Plotting
+
+Every chromatogram and spectrum, single or a set from a sequence, has a `.plot()` method that returns an interactive [plotly](https://plotly.com/python/) `Figure`. Jupyter shows it directly; in a script call `fig.show()`, or save it with `fig.write_html(...)`.
+
+| Object | Method |
+|---|---|
+| `Chromatogram`, `Spectrum` | `.plot(fig=None, name=None)`: one line |
+| `ChromatogramSet`, `SpectrumSet` | `.plot(fig=None)`: one line per run |
+| `DADRun`, `DADSequence` | `.plot_chromatogram(wavelength, ...)`, `.plot_spectrum(time, ...)`: same arguments as `get_chromatogram` and `get_spectrum` |
+
+Lines are named after the sample; in a set, replicates with the same name get their run number (`[3] QC`). Pass `fig=` to add lines to an existing figure, for example to check a baseline before subtracting it:
+
+```python
+chromatogram = run.chromatogram(254)
+fig = chromatogram.plot()
+chromatogram.estimate_baseline(lam=1e7).plot(fig=fig, name="baseline")
+```
+
+The returned figure is an ordinary plotly figure, so it can be restyled with `fig.update_layout(...)` and friends.
 
 ## Chromeleon backup archives (`.cmbx`)
 
@@ -197,6 +225,7 @@ src/hplcdad/
   sequence.py     DADSequence
   traces.py       Chromatogram and Spectrum
   preprocessing.py  AsLS baseline and Savitzky-Golay filter
+  plotting.py     plotly line plots
   meta.py         DADMeta
   gui.py          converter window (hplcdad-gui)
 tests/
