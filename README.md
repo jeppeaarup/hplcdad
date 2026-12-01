@@ -69,9 +69,9 @@ spectrum = run.spectrum(2.0)
 Plot them interactively (plotly):
 
 ```python
-run.plot_chromatogram(254)        # same as run.get_chromatogram(254).plot()
-run.plot_spectrum(2.0)
-seq.plot_chromatogram(254)        # every run overlaid, one line per run
+run.chromatogram(254).plot()
+run.spectrum(2.0).plot()
+seq.chromatogram(254).plot()      # every run overlaid, one line per run
 ```
 
 Read a whole sequence straight from a Chromeleon backup, and save it as HDF5:
@@ -124,7 +124,13 @@ Every chromatogram and spectrum, single or a set from a sequence, has a `.plot()
 |---|---|
 | `Chromatogram`, `Spectrum` | `.plot(fig=None, name=None)`: one line |
 | `ChromatogramSet`, `SpectrumSet` | `.plot(fig=None)`: one line per run |
-| `DADRun`, `DADSequence` | `.plot_chromatogram(wavelength, ...)`, `.plot_spectrum(time, ...)`: same arguments as `get_chromatogram` and `get_spectrum` |
+
+To plot a run or a sequence, take the chromatogram or spectrum first, so any processing fits in the same chain:
+
+```python
+run.chromatogram(254, time_min=5, time_max=40).correct_baseline(lam=1e7).plot()
+seq.filter(match=r"^QC").spectrum(12.4).plot()
+```
 
 Lines are named after the sample; in a set, replicates with the same name get their run number (`[3] QC`). Pass `fig=` to add lines to an existing figure, for example to check a baseline before subtracting it:
 

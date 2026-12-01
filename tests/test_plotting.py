@@ -88,31 +88,3 @@ def test_spectrum_set_plot_uses_requested_time(seq):
     assert len(fig.data) == 3
     assert fig.layout.title.text == "Spectra at 8.01 min"
     assert fig.layout.xaxis.title.text == "Wavelength (nm)"
-
-
-def test_run_plot_wrappers_match_getters(run):
-    fig = run.plot_chromatogram(255, time_min=5, time_max=10)
-    expected = run.get_chromatogram(255, time_min=5, time_max=10)
-    np.testing.assert_array_equal(fig.data[0].x, expected.time)
-    np.testing.assert_array_equal(fig.data[0].y, expected.intensity)
-
-    fig = run.plot_spectrum(8.0, wavelength_min=220, wavelength_max=300)
-    expected = run.get_spectrum(8.0, wavelength_min=220, wavelength_max=300)
-    np.testing.assert_array_equal(fig.data[0].x, expected.wavelength)
-    np.testing.assert_array_equal(fig.data[0].y, expected.intensity)
-
-
-def test_sequence_plot_wrappers_match_getters(seq):
-    fig = seq.plot_chromatogram(254, time_max=20)
-    for trace, c in zip(fig.data, seq.get_chromatogram(254, time_max=20)):
-        np.testing.assert_array_equal(trace.y, c.intensity)
-
-    fig = seq.plot_spectrum(20.0, wavelength_min=250)
-    assert len(fig.data) == 3
-    for trace, s in zip(fig.data, seq.get_spectrum(20.0, wavelength_min=250)):
-        np.testing.assert_array_equal(trace.x, s.wavelength)
-
-
-def test_wrapper_passes_tolerance_errors_through(run):
-    with pytest.raises(ValueError):
-        run.plot_chromatogram(1000)

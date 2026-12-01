@@ -281,48 +281,6 @@ class DADRun:
     chromatogram = get_chromatogram
     spectrum = get_spectrum
 
-    def plot_chromatogram(
-        self,
-        wavelength: float,
-        wavelength_tolerance: float = 1.0,
-        *,
-        time_min: float | None = None,
-        time_max: float | None = None,
-    ):
-        """Return a plotly Figure of the chromatogram at a wavelength.
-
-        Same as ``run.get_chromatogram(...).plot()``; see ``get_chromatogram``
-        for the parameters.
-
-        Examples
-        --------
-        >>> run.plot_chromatogram(254, time_min=1.0, time_max=15.0)
-        """
-        return self.get_chromatogram(
-            wavelength, wavelength_tolerance, time_min=time_min, time_max=time_max
-        ).plot()
-
-    def plot_spectrum(
-        self,
-        time: float,
-        time_tolerance: float = 0.5,
-        *,
-        wavelength_min: float | None = None,
-        wavelength_max: float | None = None,
-    ):
-        """Return a plotly Figure of the spectrum at a time.
-
-        Same as ``run.get_spectrum(...).plot()``; see ``get_spectrum`` for the
-        parameters.
-
-        Examples
-        --------
-        >>> run.plot_spectrum(2.0, wavelength_min=220, wavelength_max=400)
-        """
-        return self.get_spectrum(
-            time, time_tolerance, wavelength_min=wavelength_min, wavelength_max=wavelength_max
-        ).plot()
-
     def crop(
     self,
     *,

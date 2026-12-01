@@ -590,48 +590,6 @@ class DADSequence:
     chromatogram = get_chromatogram
     spectrum = get_spectrum
 
-    def plot_chromatogram(
-        self,
-        wavelength: float,
-        wavelength_tolerance: float = 1.0,
-        *,
-        time_min: float | None = None,
-        time_max: float | None = None,
-    ):
-        """Return a plotly Figure with every run's chromatogram at a wavelength, overlaid.
-
-        Same as ``seq.get_chromatogram(...).plot()``; see ``get_chromatogram``
-        for the parameters.
-
-        Examples
-        --------
-        >>> seq.filter(match=r"^QC").plot_chromatogram(254)
-        """
-        return self.get_chromatogram(
-            wavelength, wavelength_tolerance, time_min=time_min, time_max=time_max
-        ).plot()
-
-    def plot_spectrum(
-        self,
-        time: float,
-        time_tolerance: float = 0.5,
-        *,
-        wavelength_min: float | None = None,
-        wavelength_max: float | None = None,
-    ):
-        """Return a plotly Figure with every run's spectrum at a time, overlaid.
-
-        Same as ``seq.get_spectrum(...).plot()``; see ``get_spectrum`` for the
-        parameters.
-
-        Examples
-        --------
-        >>> seq.plot_spectrum(12.4, wavelength_min=220, wavelength_max=400)
-        """
-        return self.get_spectrum(
-            time, time_tolerance, wavelength_min=wavelength_min, wavelength_max=wavelength_max
-        ).plot()
-
     # ------------------------------------------------- arrays for chemometrics
 
     def stack(
