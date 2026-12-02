@@ -7,7 +7,7 @@ from pybaselines import Baseline
 from scipy.signal import savgol_filter
 
 
-def asls_baseline(y, *, lam=1e6, p=1e-2, n_iter=50):
+def asls_baseline(y, *, lam=1e6, p=1e-2, n_iter=10):
     """Estimate a baseline with asymmetric least squares (Eilers & Boelens, 2005).
 
     Uses the AsLS implementation in pybaselines. It fits a smooth curve z
