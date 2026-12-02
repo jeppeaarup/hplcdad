@@ -1,0 +1,30 @@
+# Builds the documentation and publishes it on GitHub Pages.
+#
+# This file does nothing until it is committed and pushed to GitHub. After the
+# first run, set Settings > Pages > Source to the "gh-pages" branch. On a
+# private repository, GitHub Pages needs a paid plan.
+#
+# To preview locally instead: pip install -e ".[docs]" && mkdocs serve
+
+name: docs
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[docs]"
+      - run: mkdocs gh-deploy --force --strict
+        env:
+          NO_MKDOCS_2_WARNING: "1"

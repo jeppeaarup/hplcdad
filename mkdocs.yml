@@ -1,0 +1,64 @@
+site_name: hplcdad
+site_description: Load and work with HPLC-DAD data in Python
+repo_url: https://github.com/jeppeaarup/hplcdad
+repo_name: hplcdad
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.highlight
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: numpy
+            show_source: false
+            show_root_heading: true
+            show_root_full_path: false
+            members_order: source
+            merge_init_into_class: true
+            inherited_members: true
+            filters: ["!^_"]
+            show_signature_annotations: true
+            separate_signature: true
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Working with sequences: sequences.md
+  - Processing and plotting: processing.md
+  - File formats: formats.md
+  - Converter window: converter.md
+  - How it works: internals.md
+  - API reference:
+      - DADRun: api/run.md
+      - DADSequence: api/sequence.md
+      - Chromatograms and spectra: api/traces.md
+      - DADMeta: api/meta.md
+      - RawRun: api/raw.md

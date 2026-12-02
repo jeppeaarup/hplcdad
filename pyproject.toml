@@ -28,6 +28,7 @@ hplcdad-gui = "hplcdad.gui:main"
 hdf5 = ["h5py>=3.16"]
 gui = ["sv-ttk>=2.6.1", "darkdetect>=0.8.0"]
 dev = ["pytest>=9.2", "xarray>=2026.9", "h5netcdf>=1.8"]
+docs = ["mkdocs>=1.6", "mkdocs-material>=9.8", "mkdocstrings[python]>=1.0", "ruff"]
 
 [tool.setuptools.package-data]
 hplcdad = ["icons/*"]

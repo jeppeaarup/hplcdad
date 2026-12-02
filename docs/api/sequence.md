@@ -1,0 +1,3 @@
+# DADSequence
+
+::: hplcdad.DADSequence
