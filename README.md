@@ -97,6 +97,17 @@ Every `DADRun` is guaranteed to have these units and this layout, however it was
 
 `DADSequence` is an ordered, read-only collection of runs. It can be indexed by position or sample name, filtered and sorted on metadata, and stacked into one array for multivariate analysis.
 
+`filter` takes exact matches on metadata fields and regular expressions, either on the sample name or on any field:
+
+```python
+seq.filter(sample_name="QC")                                     # exact match
+seq.filter(match=r"^Brew")                                       # regex on the sample name
+seq.filter(match={"sequence": r"^Spike", "method": r"Bitter"})   # regex per field; all must match
+seq.filter(lambda run: run.time[-1] > 30)                        # any condition
+```
+
+Fields that are `None` never match a regex; dates and numbers are matched as text (e.g. `{"injection_datetime": r"^2026-10"}`).
+
 ### Common time grid
 
 Runs in a sequence can have slightly different time axes, for example a different run length or sampling rate. `resample` puts every run on one time axis and returns a new `DADSequence`, so the runs keep their metadata and all the usual methods:

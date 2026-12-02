@@ -465,7 +465,7 @@ class DADSequence:
         predicate: Callable[[DADRun], bool] | None = None,
         /,
         *,
-        match: str | None = None,
+        match: str | dict[str, str] | None = None,
         **meta_fields,
     ) -> "DADSequence":
         """Return the runs that meet every given condition.
@@ -474,24 +474,32 @@ class DADSequence:
         ----------
         predicate : callable, optional
             Function taking a DADRun and returning True to keep it.
-        match : str, optional
-            Regular expression searched for in the sample name.
+        match : str or dict, optional
+            Regular expression(s) searched for (``re.search``) in metadata.
+            A str is searched in the sample name; a dict maps DADMeta field
+            names to patterns, all of which must be found. A field that is
+            None never matches; other non-text fields are matched against
+            their text form (``str(value)``, e.g. ``2026-10-21 14:03:00``
+            for ``injection_datetime``).
         **meta_fields
             Exact matches on DADMeta fields, e.g. ``method="Bitter_acids"``.
 
         Examples
         --------
         >>> seq.filter(match=r"^Brew")
+        >>> seq.filter(match={"sequence": r"^Spike", "method": r"Bitter"})
         >>> seq.filter(sample_name="QC")
         >>> seq.filter(lambda run: run.time[-1] > 30)
         """
         for name in meta_fields:
             _check_meta_field(name)
-        pattern = re.compile(match) if match is not None else None
+        patterns = _compile_match(match)
 
         def keep(run: DADRun) -> bool:
-            if pattern is not None and not pattern.search(run.meta.sample_name):
-                return False
+            for name, pattern in patterns.items():
+                value = getattr(run.meta, name)
+                if value is None or not pattern.search(str(value)):
+                    return False
             for name, value in meta_fields.items():
                 if getattr(run.meta, name) != value:
                     return False
@@ -738,6 +746,22 @@ class DADSequence:
 def _check_meta_field(name: str):
     if name not in META_FIELDS:
         raise ValueError(f"Unknown metadata field {name!r}. Known fields: {list(META_FIELDS)}.")
+
+
+def _compile_match(match) -> dict[str, re.Pattern]:
+    """Turn filter's ``match`` (None, str or dict) into {field: compiled pattern}."""
+    if match is None:
+        return {}
+    if isinstance(match, str):
+        match = {"sample_name": match}
+    elif not isinstance(match, dict):
+        raise TypeError(
+            f"match must be a str (searched in the sample name) or a dict of "
+            f"{{field: pattern}}, not {type(match).__name__}."
+        )
+    for name in match:
+        _check_meta_field(name)
+    return {name: re.compile(pattern) for name, pattern in match.items()}
 
 
 def _report(progress, done: int, total: int) -> None:
