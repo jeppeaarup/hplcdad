@@ -10,6 +10,7 @@ from .traces import (
     Spectrum,
     check_grid,
     extract_chromatogram,
+    extract_range_chromatogram,
     extract_spectrum,
     interp_onto,
     same_axis,
@@ -285,9 +286,105 @@ class DADRun:
             wavelength_max=wavelength_max,
         )
 
-    # Short names for the two getters: run.chromatogram(254), run.spectrum(2.0).
+    def get_max_chromatogram(
+        self,
+        wavelength_min: float | None = None,
+        wavelength_max: float | None = None,
+        *,
+        time_min: float | None = None,
+        time_max: float | None = None,
+    ) -> Chromatogram:
+        """Return the highest intensity over a wavelength range at each time point.
+
+        The DAD counterpart of a base peak chromatogram in MS (also called a
+        max plot): every compound that absorbs anywhere in the range shows
+        up, at its own strongest wavelength.
+
+        Parameters
+        ----------
+        wavelength_min, wavelength_max : float, optional
+            Lower and upper wavelength limit in nm, both included. Leave out
+            either one (or both) for no limit on that side.
+        time_min, time_max : float, optional
+            Lower and upper time limit in minutes, both included.
+
+        Returns
+        -------
+        Chromatogram
+            With ``reduction="max"``, ``wavelength_range`` (the first and last
+            wavelength actually used, nm), ``wavelength`` None, ``time`` (min),
+            ``intensity`` (mAU) and ``meta``. The arrays are copies.
+
+        Raises
+        ------
+        ValueError
+            If the wavelength or time range contains no points.
+
+        Examples
+        --------
+        >>> max_plot = run.get_max_chromatogram(220, 400)
+        >>> max_plot = run.max_chromatogram(time_min=1.0, time_max=15.0)   # all wavelengths
+        """
+        return extract_range_chromatogram(
+            self, "max", wavelength_min, wavelength_max, time_min=time_min, time_max=time_max
+        )
+
+    def get_total_chromatogram(
+        self,
+        wavelength_min: float | None = None,
+        wavelength_max: float | None = None,
+        *,
+        method: str = "mean",
+        time_min: float | None = None,
+        time_max: float | None = None,
+    ) -> Chromatogram:
+        """Return the mean or sum of the intensity over a wavelength range at each time point.
+
+        The DAD counterpart of a total ion chromatogram in MS.
+
+        Parameters
+        ----------
+        wavelength_min, wavelength_max : float, optional
+            Lower and upper wavelength limit in nm, both included. Leave out
+            either one (or both) for no limit on that side.
+        method : {"mean", "sum"}, default "mean"
+            "mean" gives the average intensity (mAU) over the range, which
+            does not depend on the number of wavelengths in it. "sum" adds
+            the intensities up, so it grows with the width of the range and
+            with a finer wavelength step; compare sums only between runs with
+            the same wavelength axis.
+        time_min, time_max : float, optional
+            Lower and upper time limit in minutes, both included.
+
+        Returns
+        -------
+        Chromatogram
+            With ``reduction`` set to ``method``, ``wavelength_range`` (the first
+            and last wavelength actually used, nm), ``wavelength`` None,
+            ``time`` (min), ``intensity`` (mAU) and ``meta``. The arrays are copies.
+
+        Raises
+        ------
+        ValueError
+            If ``method`` is not "mean" or "sum", or if the wavelength or time
+            range contains no points.
+
+        Examples
+        --------
+        >>> total = run.get_total_chromatogram(220, 400)
+        >>> total = run.total_chromatogram(method="sum")   # all wavelengths
+        """
+        if method not in ("mean", "sum"):
+            raise ValueError(f"Unknown method {method!r}; use 'mean' or 'sum'.")
+        return extract_range_chromatogram(
+            self, method, wavelength_min, wavelength_max, time_min=time_min, time_max=time_max
+        )
+
+    # Short names for the getters: run.chromatogram(254), run.spectrum(2.0), ...
     chromatogram = get_chromatogram
     spectrum = get_spectrum
+    max_chromatogram = get_max_chromatogram
+    total_chromatogram = get_total_chromatogram
 
     def crop(
     self,

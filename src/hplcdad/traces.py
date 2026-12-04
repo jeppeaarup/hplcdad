@@ -87,14 +87,22 @@ class Spectrum:
 
 @dataclass(frozen=True)
 class Chromatogram:
-    """A chromatogram extracted from a DAD run: intensity vs time at one wavelength."""
+    """A chromatogram extracted from a DAD run: intensity vs time.
 
-    wavelength: float    # wavelength used, in nm
+    Either at one wavelength (``wavelength`` set), or reduced over a
+    wavelength range (``wavelength_range`` and ``reduction`` set, ``wavelength``
+    None): the maximum ("max"), mean ("mean") or sum ("sum") of the
+    intensity over the range at each time point.
+    """
+
+    wavelength: float | None    # wavelength used, in nm; None for a range
     time: np.ndarray       # time axis, in min
     intensity: np.ndarray   # mAU
     meta: DADMeta
     requested_wavelength: float | None = None   # wavelength asked for, in nm
     processing: tuple[str, ...] = ()            # steps applied, in order
+    wavelength_range: tuple[float, float] | None = None   # first and last wavelength used, in nm
+    reduction: str | None = None                # "max", "mean" or "sum" over the range
 
     def __post_init__(self):
         if np.shape(self.intensity) != np.shape(self.time):
@@ -102,6 +110,14 @@ class Chromatogram:
                 f"Intensity shape {np.shape(self.intensity)} does not match "
                 f"time axis shape {np.shape(self.time)}."
             )
+
+    @property
+    def detection(self) -> str:
+        """How the trace was taken, e.g. "at 254 nm" or "max over 220-400 nm"."""
+        if self.reduction is None:
+            return f"at {self.wavelength:g} nm"
+        low, high = self.wavelength_range
+        return f"{self.reduction} over {low:g}-{high:g} nm"
 
     def to_numpy(self) -> tuple[np.ndarray, np.ndarray]:
         """Return (time, intensity) as copies."""
@@ -133,7 +149,7 @@ class Chromatogram:
         """
         return line_figure(
             [self.time], [self.intensity], [name or self.meta.sample_name],
-            axis="time", title=f"{self.meta.sample_name} at {self.wavelength:g} nm", fig=fig,
+            axis="time", title=f"{self.meta.sample_name} {self.detection}", fig=fig,
         )
 
     def estimate_baseline(
@@ -310,7 +326,7 @@ class _TraceSet:
 
 
 class ChromatogramSet(_TraceSet):
-    """Chromatograms at one wavelength from several runs.
+    """Chromatograms at one wavelength, or over one wavelength range, from several runs.
 
     Behaves like a read-only list of Chromatogram objects, and converts to a
     runs x time matrix with ``to_numpy`` or ``to_pandas``. Rows are labelled
@@ -321,17 +337,20 @@ class ChromatogramSet(_TraceSet):
     _axis_label = "time_min"
     _unit = "min"
 
+    def _detections(self) -> list[str]:
+        """The distinct ``detection`` strings, in order of first appearance."""
+        return list(dict.fromkeys(t.detection for t in self._traces))
+
     def _check_wavelength(self):
-        used = sorted({t.wavelength for t in self._traces})
-        if len(used) > 1:
+        kinds = {(t.wavelength, t.wavelength_range, t.reduction) for t in self._traces}
+        if len(kinds) > 1:
             raise ValueError(
-                f"The chromatograms were taken at different wavelengths {used} nm, "
-                f"because the runs have different wavelength axes."
+                f"The chromatograms were not taken the same way ({'; '.join(self._detections())}), "
+                f"e.g. because the runs have different wavelength axes."
             )
 
     def _plot_title(self) -> str:
-        used = sorted({t.wavelength for t in self._traces})
-        return "Chromatograms at " + ", ".join(f"{w:g}" for w in used) + " nm"
+        return "Chromatograms " + ", ".join(self._detections())
 
     def estimate_baseline(self, *, lam: float = 1e6, p: float = 0.01, n_iter: int = 10) -> "ChromatogramSet":
         """Return the baseline of every chromatogram; see ``Chromatogram.correct_baseline``."""
@@ -546,14 +565,7 @@ def extract_spectrum(
             f"{chosen_time} min, more than {time_tolerance} min away."
         )
 
-    start = 0 if wavelength_min is None else int(np.searchsorted(run.wavelength, wavelength_min, side="left"))
-    stop = len(run.wavelength) if wavelength_max is None else int(np.searchsorted(run.wavelength, wavelength_max, side="right"))
-
-    if start >= stop:
-        raise ValueError(
-            f"Wavelength range ({wavelength_min}, {wavelength_max}) nm contains no points; "
-            f"the run covers {run.wavelength[0]} to {run.wavelength[-1]} nm."
-        )
+    start, stop = _index_range(run.wavelength, wavelength_min, wavelength_max, name="Wavelength", unit="nm")
 
     return Spectrum(
         time=float(chosen_time),
@@ -587,14 +599,7 @@ def extract_chromatogram(
             f"{chosen_wavelength} nm, more than {wavelength_tolerance} nm away."
         )
 
-    start = 0 if time_min is None else int(np.searchsorted(run.time, time_min, side="left"))
-    stop = len(run.time) if time_max is None else int(np.searchsorted(run.time, time_max, side="right"))
-
-    if start >= stop:
-        raise ValueError(
-            f"Time range ({time_min}, {time_max}) min contains no points; "
-            f"the run covers {run.time[0]} to {run.time[-1]} min."
-        )
+    start, stop = _index_range(run.time, time_min, time_max, name="Time", unit="min")
 
     return Chromatogram(
         wavelength=float(chosen_wavelength),
@@ -603,3 +608,54 @@ def extract_chromatogram(
         meta=run.meta,
         requested_wavelength=wavelength,
     )
+
+
+_REDUCTIONS = {"max": np.max, "mean": np.mean, "sum": np.sum}
+
+
+def extract_range_chromatogram(
+    run,
+    reduction: str,
+    wavelength_min: float | None = None,
+    wavelength_max: float | None = None,
+    *,
+    time_min: float | None = None,
+    time_max: float | None = None,
+) -> Chromatogram:
+    """Return the max, mean or sum of `run`'s intensity over a wavelength range at each time.
+
+    Limits are inclusive; None means no limit on that side. Raises
+    ValueError for an unknown `reduction` or a range that contains no
+    points. Used by DADRun.get_max_chromatogram and get_total_chromatogram,
+    which document the options for users.
+    """
+    if reduction not in _REDUCTIONS:
+        raise ValueError(f"Unknown reduction {reduction!r}; use one of {list(_REDUCTIONS)}.")
+
+    w_start, w_stop = _index_range(run.wavelength, wavelength_min, wavelength_max, name="Wavelength", unit="nm")
+    t_start, t_stop = _index_range(run.time, time_min, time_max, name="Time", unit="min")
+
+    block = run.intensity[t_start:t_stop, w_start:w_stop]
+    return Chromatogram(
+        wavelength=None,
+        time=run.time[t_start:t_stop].copy(),
+        intensity=_REDUCTIONS[reduction](block, axis=1),   # a new array, not a view
+        meta=run.meta,
+        wavelength_range=(float(run.wavelength[w_start]), float(run.wavelength[w_stop - 1])),
+        reduction=reduction,
+    )
+
+
+def _index_range(axis: np.ndarray, low: float | None, high: float | None, *, name: str, unit: str) -> tuple[int, int]:
+    """Return (start, stop) indices of the points of a sorted axis in [low, high].
+
+    None means no limit on that side. Raises ValueError if no point is inside.
+    """
+    start = 0 if low is None else int(np.searchsorted(axis, low, side="left"))
+    stop = len(axis) if high is None else int(np.searchsorted(axis, high, side="right"))
+    if start >= stop:
+        raise ValueError(
+            f"{name} range ({low}, {high}) {unit} contains no points; "
+            f"the run covers {axis[0]} to {axis[-1]} {unit}."
+        )
+    return start, stop

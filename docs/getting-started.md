@@ -38,6 +38,10 @@ spectrum = run.get_spectrum(2.0)           # nearest time point to 2.0 min
 chromatogram = run.chromatogram(254)
 spectrum = run.spectrum(2.0)
 
+# Over a wavelength range, like base peak / total ion chromatograms in MS:
+max_plot = run.max_chromatogram(220, 400)   # highest intensity in 220-400 nm
+total = run.total_chromatogram(220, 400)    # mean intensity (method="sum" to add up)
+
 chromatogram.plot()   # interactive plotly figure
 ```
 

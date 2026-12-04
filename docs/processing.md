@@ -11,6 +11,24 @@ c.processing
 
 A chromatogram also records the wavelength actually used (`c.wavelength`) next to the one asked for (`c.requested_wavelength`), since a run is sampled at discrete wavelengths. A spectrum records `time` and `requested_time` in the same way.
 
+## Max and total chromatograms
+
+Besides a chromatogram at one wavelength, a run (or every run in a sequence) gives two chromatograms taken over a wavelength range, like the base peak and total ion chromatograms in MS:
+
+```python
+max_plot = run.max_chromatogram(220, 400)                # highest intensity in 220-400 nm at each time
+total = run.total_chromatogram(220, 400)                  # mean intensity over 220-400 nm
+total = run.total_chromatogram(method="sum")              # sum over all wavelengths
+seq.max_chromatogram(220, 400).correct_baseline(lam=1e7).plot()
+```
+
+- The limits are inclusive, in nm; leave one out for no limit on that side.
+- The max chromatogram shows every compound that absorbs anywhere in the range, each at its strongest wavelength.
+- `method="mean"` (the default) does not depend on how many wavelengths are in the range. `method="sum"` grows with the width of the range and with a finer wavelength step, so compare sums only between runs with the same wavelength axis.
+- The long names are `get_max_chromatogram` and `get_total_chromatogram`.
+
+These chromatograms have `wavelength` set to None. Instead, they record `wavelength_range` (the first and last wavelength actually used) and `reduction` (`"max"`, `"mean"` or `"sum"`). They support the same processing, conversion and plotting as any other chromatogram.
+
 ## Baseline correction
 
 Chromatograms have an asymmetric least squares (AsLS) baseline (Eilers & Boelens, 2005), which fits a smooth curve along the lower edge of the intensity and leaves the peaks out.

@@ -597,9 +597,61 @@ class DADSequence:
             run_index=range(len(self)),
         )
 
-    # Short names for the two getters: seq.chromatogram(254), seq.spectrum(2.0).
+    def get_max_chromatogram(
+        self,
+        wavelength_min: float | None = None,
+        wavelength_max: float | None = None,
+        *,
+        time_min: float | None = None,
+        time_max: float | None = None,
+    ) -> ChromatogramSet:
+        """Return the max chromatogram of every run (see ``DADRun.get_max_chromatogram``).
+
+        The result behaves like ``get_chromatogram``'s: a list of Chromatogram
+        objects that converts to a runs x time matrix.
+
+        Examples
+        --------
+        >>> time, X = seq.get_max_chromatogram(220, 400).to_numpy()
+        >>> seq.max_chromatogram(220, 400).plot()
+        """
+        return ChromatogramSet(
+            (run.get_max_chromatogram(wavelength_min, wavelength_max, time_min=time_min, time_max=time_max)
+             for run in self._runs),
+            run_index=range(len(self)),
+        )
+
+    def get_total_chromatogram(
+        self,
+        wavelength_min: float | None = None,
+        wavelength_max: float | None = None,
+        *,
+        method: str = "mean",
+        time_min: float | None = None,
+        time_max: float | None = None,
+    ) -> ChromatogramSet:
+        """Return the total chromatogram of every run (see ``DADRun.get_total_chromatogram``).
+
+        The result behaves like ``get_chromatogram``'s: a list of Chromatogram
+        objects that converts to a runs x time matrix.
+
+        Examples
+        --------
+        >>> df = seq.get_total_chromatogram(220, 400).to_pandas()
+        >>> seq.total_chromatogram(method="sum").plot()
+        """
+        return ChromatogramSet(
+            (run.get_total_chromatogram(wavelength_min, wavelength_max, method=method,
+                                        time_min=time_min, time_max=time_max)
+             for run in self._runs),
+            run_index=range(len(self)),
+        )
+
+    # Short names for the getters: seq.chromatogram(254), seq.spectrum(2.0), ...
     chromatogram = get_chromatogram
     spectrum = get_spectrum
+    max_chromatogram = get_max_chromatogram
+    total_chromatogram = get_total_chromatogram
 
     # ------------------------------------------------- arrays for chemometrics
 
